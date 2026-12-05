@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community Market</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff7a00">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  body { font-family: sans-serif; margin: 0; background: #ffffff; color: #000000; }
+  header { background: #ff7a00; color: #000000; padding: 16px; text-align: center; font-size: 20px; font-weight: bold; border-bottom: 4px solid #000000; position: relative; }
+  #logoutBtn { position: absolute; right: 10px; top: 12px; background: #000000; color: #ff7a00; border: none; border-radius: 6px; padding: 6px 10px; font-weight: bold; font-size: 13px; }
+  .search { margin: 12px; }
+  .search input { width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #000000; border-radius: 8px; font-size: 16px; background: #fffaf5; color: #000000; }
+  .bar { background: #ff7a00; color: #000000; padding: 8px 12px; font-weight: bold; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; align-items: start; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 24px; }
+  .card { background: #ffffff; border: 2px solid #ff7a00; border-radius: 10px; padding: 10px; }
+  .card.sold { opacity: 0.6; border-color: #000000; }
+  .photo { position: relative; background: #fff1e0; height: 110px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #000000; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .badge { position: absolute; top: 6px; left: 6px; background: #000000; color: #ff7a00; font-weight: bold; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+  .name { margin-top: 6px; font-weight: bold; }
+  .price { color: #000000; font-weight: bold; margin: 4px 0 2px; }
+  .small { font-size: 13px; }
+  .btn { display: block; text-align: center; background: #000000; color: #ff7a00; padding: 8px; border-radius: 6px; margin-top: 8px; font-weight: bold; text-decoration: none; border: none; width: 100%; font-size: 15px; box-sizing: border-box; }
+  .btn.light { background: #ffffff; color: #000000; border: 2px solid #000000; }
+  .btn.orange { background: #ff7a00; color: #000000; }
+  footer { background: #ff7a00; color: #000000; text-align: center; padding: 14px; font-weight: bold; border-top: 4px solid #000000; margin-top: 12px; }
+  .form { margin: 12px; padding: 12px; border: 3px solid #ff7a00; border-radius: 10px; }
+  .form h3 { margin-top: 0; }
+  .form input, .form select, .form textarea { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border: 2px solid #000000; border-radius: 8px; font-size: 16px; background: #fffaf5; color: #000000; }
+  .hidden { display: none; }
+  .comments { margin-top: 8px; border-top: 2px solid #ff7a00; padding-top: 6px; }
+  .comment { font-size: 13px; padding: 4px 0; border-bottom: 1px solid #ffd9b3; word-wrap: break-word; }
+  .cbox { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 6px; border: 2px solid #000000; border-radius: 6px; font-size: 14px; background: #fffaf5; color: #000000; }
+  .auth { margin: 24px 12px; padding: 16px; border: 3px solid #ff7a00; border-radius: 10px; }
+  .auth h3 { margin-top: 0; text-align: center; }
+  .auth input { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; border: 2px solid #000000; border-radius: 8px; font-size: 16px; background: #fffaf5; color: #000000; }
+</style>
+</head>
+<body>
+  <header>Community Market<button id="logoutBtn" class="hidden">Log out</button></header>
+
+  <div id="authBox" class="auth hidden">
+    <h3>Welcome, community member</h3>
+    <input id="aName" placeholder="Your name (for sign up)">
+    <input id="aInvite" placeholder="Community invite code (sign up only)">
+    <input id="aEmail" type="email" placeholder="Email">
+    <input id="aPass" type="password" placeholder="Password (6+ characters)">
+    <button class="btn" id="loginBtn">Log in</button>
+    <button class="btn light" id="signupBtn">Sign up</button>
+  </div>
+
+  <div id="appBox" class="hidden">
+    <div class="search"><input id="searchBox" placeholder="Search products..."></div>
+    <div class="bar">Latest products</div>
+    <div class="grid" id="grid"></div>
+
+    <div id="formBox" class="form hidden">
+      <h3>Post a product</h3>
+      <input id="fName" placeholder="Product name">
+      <input id="fPrice" type="number" placeholder="Price (numbers only)">
+      <input id="fPhone" type="tel" placeholder="Contact number">
+      <select id="fCat">
+        <option>Phones</option>
+        <option>Fashion</option>
+        <option>Food</option>
+        <option>Home</option>
+        <option>Other</option>
+      </select>
+      <textarea id="fDesc" rows="3" placeholder="Description"></textarea>
+      <input id="fPhoto" type="file" accept="image/*">
+      <button class="btn" id="saveBtn">Post</button>
+      <button class="btn light" id="cancelBtn">Cancel</button>
+    </div>
+
+    <footer id="postBtn">+ Post a product</footer>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0"></script>
+<script>
+// ===== PASTE YOUR TWO VALUES HERE =====
+const SUPABASE_URL = "https://ahrnxaolzbekiywzzuuw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_6Y15BkKEijOaeJO8w5IcAA_u8PmbPVE";
+// ======================================
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let me = null;
+let products = [];
+let comments = [];
+let urls = {};
+const openComments = new Set();
+
+function $(id) { return document.getElementById(id); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function myName() {
+  if (!me) return "";
+  const n = me.user_metadata && me.user_metadata.name;
+  return n || (me.email ? me.email.split("@")[0] : "member");
+}
+
+// ---------- accounts ----------
+function setUser(user) {
+  if (me && user && me.id === user.id) return;
+  me = user;
+  $("authBox").classList.toggle("hidden", !!me);
+  $("appBox").classList.toggle("hidden", !me);
+  $("logoutBtn").classList.toggle("hidden", !me);
+  if (me) load();
+}
+
+$("signupBtn").onclick = async () => {
+  const name = $("aName").value.trim();
+  const email = $("aEmail").value.trim();
+  const password = $("aPass").value;
+  const invite = $("aInvite").value.trim();
+  if (!name || !email || !invite || password.length < 6) {
+    alert("Enter your name, email, invite code and a password of 6+ characters.");
+    return;
+  }
+  const { data, error } = await db.auth.signUp({
+    email: email, password: password, options: { data: { name: name, invite: invite } }
+  });
+  if (error) { alert(error.message); return; }
+  if (!data.session) {
+    alert("Account created. Check your email to confirm it, then log in.");
+  }
+};
+
+$("loginBtn").onclick = async () => {
+  const email = $("aEmail").value.trim();
+  const password = $("aPass").value;
+  if (!email || !password) { alert("Enter your email and password."); return; }
+  const { error } = await db.auth.signInWithPassword({ email: email, password: password });
+  if (error) alert(error.message);
+};
+
+$("logoutBtn").onclick = async () => {
+  await db.auth.signOut();
+};
+
+// ---------- data ----------
+async function load() {
+  const pr = await db.from("products").select("*").order("created_at", { ascending: false });
+  if (pr.error) { alert(pr.error.message); return; }
+  const cr = await db.from("comments").select("*").order("created_at", { ascending: true });
+  products = pr.data || [];
+  comments = cr.data || [];
+  urls = {};
+  const paths = products.filter(p => p.photo_path).map(p => p.photo_path);
+  if (paths.length) {
+    const s = await db.storage.from("product-photos").createSignedUrls(paths, 3600);
+    (s.data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+  }
+  render();
+}
+
+function render() {
+  const grid = $("grid");
+  const word = $("searchBox").value.toLowerCase();
+  grid.innerHTML = "";
+  const shown = products.filter(p => p.name.toLowerCase().includes(word));
+  if (shown.length === 0) {
+    grid.appendChild(el("div", "empty", "No products yet. Tap 'Post a product' below."));
+    return;
+  }
+  shown.forEach(p => {
+    const mine = me && p.seller_id === me.id;
+    const pc = comments.filter(c => c.product_id === p.id);
+    const card = el("div", p.sold ? "card sold" : "card");
+
+    const photo = el("div", "photo");
+    if (p.photo_path && urls[p.photo_path]) {
+      const img = document.createElement("img");
+      img.src = urls[p.photo_path];
+      photo.appendChild(img);
+    } else {
+      photo.textContent = "No photo";
+    }
+    if (p.sold) photo.appendChild(el("div", "badge", "SOLD"));
+    card.appendChild(photo);
+
+    card.appendChild(el("div", "name", p.name));
+    card.appendChild(el("div", "price", "₦" + Number(p.price).toLocaleString()));
+    card.appendChild(el("div", "small", p.category + " | by " + p.seller_name));
+    if (p.description) card.appendChild(el("div", "small", p.description));
+
+    const call = el("a", "btn", "Contact seller");
+    call.href = "tel:" + p.phone.replace(/[^0-9+]/g, "");
+    card.appendChild(call);
+
+    if (mine) {
+      const soldBtn = el("button", "btn orange", p.sold ? "Mark as available" : "Mark as sold");
+      soldBtn.onclick = async () => {
+        const r = await db.from("products").update({ sold: !p.sold }).eq("id", p.id);
+        if (r.error) alert(r.error.message); else load();
+      };
+      card.appendChild(soldBtn);
+    }
+
+    const cBtn = el("button", "btn light", "Comments (" + pc.length + ")");
+    cBtn.onclick = () => {
+      if (openComments.has(p.id)) openComments.delete(p.id);
+      else openComments.add(p.id);
+      render();
+    };
+    card.appendChild(cBtn);
+
+    if (openComments.has(p.id)) {
+      const box = el("div", "comments");
+      if (pc.length === 0) box.appendChild(el("div", "comment", "No comments yet."));
+      pc.forEach(c => {
+        const row = el("div", "comment");
+        row.appendChild(el("b", "", c.user_name + ": "));
+        row.appendChild(document.createTextNode(c.text));
+        box.appendChild(row);
+      });
+      const input = el("input", "cbox");
+      input.placeholder = "Write a comment...";
+      box.appendChild(input);
+      const send = el("button", "btn", "Send");
+      send.onclick = async () => {
+        const text = input.value.trim();
+        if (!text) return;
+        const r = await db.from("comments").insert({
+          product_id: p.id, user_name: myName(), text: text
+        });
+        if (r.error) alert(r.error.message); else load();
+      };
+      box.appendChild(send);
+      card.appendChild(box);
+    }
+
+    if (mine) {
+      const del = el("button", "btn light", "Delete");
+      del.onclick = async () => {
+        if (!confirm("Delete this product?")) return;
+        const r = await db.from("products").delete().eq("id", p.id);
+        if (r.error) { alert(r.error.message); return; }
+        if (p.photo_path) await db.storage.from("product-photos").remove([p.photo_path]);
+        openComments.delete(p.id);
+        load();
+      };
+      card.appendChild(del);
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+// ---------- posting ----------
+function readPhoto(file, done) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 800;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => done(b), "image/jpeg", 0.7);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearForm() {
+  ["fName", "fPrice", "fPhone", "fDesc", "fPhoto"].forEach(id => { $(id).value = ""; });
+}
+
+$("searchBox").oninput = render;
+
+$("postBtn").onclick = () => {
+  $("formBox").classList.remove("hidden");
+  $("formBox").scrollIntoView();
+};
+
+$("cancelBtn").onclick = () => {
+  $("formBox").classList.add("hidden");
+  clearForm();
+};
+
+$("saveBtn").onclick = () => {
+  const name = $("fName").value.trim();
+  const price = $("fPrice").value.trim();
+  const phone = $("fPhone").value.trim();
+  if (!name || !price || !phone) {
+    alert("Please fill in the name, price and contact number.");
+    return;
+  }
+  const file = $("fPhoto").files[0];
+  $("saveBtn").disabled = true;
+
+  async function finish(blob) {
+    let path = null;
+    if (blob) {
+      path = me.id + "/" + Date.now() + ".jpg";
+      const up = await db.storage.from("product-photos").upload(path, blob, { contentType: "image/jpeg" });
+      if (up.error) { alert(up.error.message); $("saveBtn").disabled = false; return; }
+    }
+    const r = await db.from("products").insert({
+      seller_name: myName(), name: name, price: Number(price), phone: phone,
+      category: $("fCat").value, description: $("fDesc").value.trim(), photo_path: path
+    });
+    $("saveBtn").disabled = false;
+    if (r.error) { alert(r.error.message); return; }
+    clearForm();
+    $("formBox").classList.add("hidden");
+    load();
+  }
+
+  if (file) readPhoto(file, finish);
+  else finish(null);
+};
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  
+// ---------- start ----------
+(async function start() {
+  const { data } = await db.auth.getSession();
+  setUser(data.session ? data.session.user : null);
+  db.auth.onAuthStateChange((_event, session) => {
+    setUser(session ? session.user : null);
+  });
+})();
+</script>
+</body>
+</html>
